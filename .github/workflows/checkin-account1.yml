@@ -1,0 +1,45 @@
+name: 豆包签到-账号1
+
+on:
+  schedule:
+    # GitHub cron 用 UTC；16:05 UTC = 北京时间次日 00:05
+    - cron: "5 16 * * *"
+    # 兜底：定时任务偶发延迟/丢跑，脚本幂等，已签到会返回 checked_in=true 视为成功
+    - cron: "35 16 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "只打印请求，不真正签到"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: doubao-checkin-1
+  cancel-in-progress: false
+
+jobs:
+  checkin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 执行签到
+        env:
+          DOUBAO_COOKIE: ${{ secrets.DOUBAO_COOKIE_1 }}
+          DOUBAO_CHECKIN_URL: ${{ secrets.DOUBAO_CHECKIN_URL }}
+          DOUBAO_CHECKIN_METHOD: ${{ secrets.DOUBAO_CHECKIN_METHOD }}
+          DOUBAO_CHECKIN_BODY: ${{ secrets.DOUBAO_CHECKIN_BODY }}
+          DOUBAO_SUCCESS_JSON_PATH: ${{ secrets.DOUBAO_SUCCESS_JSON_PATH }}
+          DOUBAO_TIMEOUT: "20"
+          DOUBAO_RETRY: "3"
+        run: python main.py ${{ inputs.dry_run && '--dry-run' || '' }}
