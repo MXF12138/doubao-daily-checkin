@@ -1,0 +1,41 @@
+name: 调试-原始响应
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 打印两账号签到原始响应
+        env:
+          U: ${{ secrets.DOUBAO_CHECKIN_URL }}
+          B: ${{ secrets.DOUBAO_CHECKIN_BODY }}
+          C1: ${{ secrets.DOUBAO_COOKIE_1 }}
+          C2: ${{ secrets.DOUBAO_COOKIE_2 }}
+        run: |
+          python - <<'PY'
+          import os, urllib.request, urllib.error
+          url = os.environ["U"]; body = os.environ.get("B", "").encode()
+          for name in ("C1", "C2"):
+              cookie = os.environ.get(name, "")
+              req = urllib.request.Request(url, data=body, headers={
+                  "Content-Type": "application/json",
+                  "Cookie": cookie,
+                  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+              })
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      print(name, "HTTP", r.status, "LEN", len(cookie))
+                      print(r.read().decode("utf-8", "replace")[:1200])
+              except urllib.error.HTTPError as e:
+                  print(name, "HTTPERR", e.code)
+                  print(e.read().decode("utf-8", "replace")[:600])
+              except Exception as e:
+                  print(name, "ERR", repr(e))
+          PY
