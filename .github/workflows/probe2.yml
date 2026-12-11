@@ -1,0 +1,50 @@
+name: 调试-场景探测
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 多场景试探
+        env:
+          U: ${{ secrets.DOUBAO_CHECKIN_URL }}
+          C1: ${{ secrets.DOUBAO_COOKIE_1 }}
+        run: |
+          python - <<'PY'
+          import os, json, urllib.request, urllib.error
+          url = os.environ["U"]; cookie = os.environ["C1"]
+          UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+          def call(u, body=None, method=None):
+              data = json.dumps(body).encode() if body is not None else None
+              req = urllib.request.Request(u, data=data, method=method or ("POST" if data else "GET"), headers={
+                  "Content-Type": "application/json", "Cookie": cookie, "User-Agent": UA,
+                  "Referer": "https://www.doubao.com/", "Origin": "https://www.doubao.com",
+              })
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      return r.status, r.read().decode("utf-8", "replace")[:500]
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode("utf-8", "replace")[:300]
+              except Exception as e:
+                  return -1, repr(e)
+
+          base = url.split("/alice/")[0]
+          q = "?" + url.split("?")[1] if "?" in url else ""
+
+          print("=== landing/get")
+          for sc in ["pc_incentive_task_mvp_v3"]:
+              print(sc, call(base + "/alice/ug/campaign/landing/get" + q, {"scene": sc}))
+
+          print("=== checkin 场景矩阵")
+          for sc in ["pc_incentive_task_mvp_v3", "pc_incentive_task_mvp_v2", "pc_incentive_task_mvp", "pc_incentive_task_mvp_v4", "pc_incentive_task"]:
+              print(sc, call(url, {"scene": sc}))
+
+          print("=== checkin 带 referer 变体 / GET")
+          print("GET", call(url, None, "GET"))
+          PY
