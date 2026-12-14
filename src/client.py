@@ -151,6 +151,17 @@ class CheckinClient:
             if keyword.lower() in lowered:
                 return AUTH_FAILED, f"Cookie 可能已失效（命中关键词：{keyword}）"
 
+        # 业务码兜底：HTTP 200 但 JSON 里 code 明确不为 0，说明服务端拒绝了这次签到
+        try:
+            payload = json.loads(text)
+        except (json.JSONDecodeError, TypeError):
+            payload = None
+        if isinstance(payload, dict) and payload.get("code") is not None:
+            code = str(payload["code"]).strip()
+            if code not in ("0", "200"):
+                detail = payload.get("msg") or payload.get("message") or ""
+                return FAILED, f"签到未成功，业务码 {code}：{detail}"
+
         if 200 <= http_status < 300:
             return SUCCESS, "签到请求返回 2xx（未配置关键词，按成功处理）"
 
