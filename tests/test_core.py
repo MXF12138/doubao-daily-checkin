@@ -58,6 +58,15 @@ class TestClassify(unittest.TestCase):
         status, _ = make_client()._classify(204, "")
         self.assertEqual(status, SUCCESS)
 
+    def test_business_code_nonzero_is_failed(self):
+        # HTTP 200 但业务码非 0，必须判失败，否则 Actions 永远显示绿色
+        status, _ = make_client()._classify(200, '{"code":10086,"msg":"系统繁忙"}')
+        self.assertEqual(status, FAILED)
+
+    def test_business_code_zero_is_success(self):
+        status, _ = make_client()._classify(200, '{"code":0,"data":{"checked_in":true,"reward_amount":400}}')
+        self.assertEqual(status, SUCCESS)
+
     def test_500_is_failed(self):
         status, _ = make_client()._classify(500, "internal error")
         self.assertEqual(status, FAILED)
