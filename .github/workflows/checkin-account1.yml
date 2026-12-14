@@ -41,7 +41,8 @@ jobs:
           DOUBAO_CHECKIN_URL: ${{ secrets.DOUBAO_CHECKIN_URL }}
           DOUBAO_CHECKIN_METHOD: ${{ secrets.DOUBAO_CHECKIN_METHOD }}
           DOUBAO_CHECKIN_BODY: ${{ secrets.DOUBAO_CHECKIN_BODY }}
-          DOUBAO_SUCCESS_JSON_PATH: ${{ secrets.DOUBAO_SUCCESS_JSON_PATH }}
+          # 成功判定：接口成功时返回 {"code":0,"data":{"checked_in":true,...}}，用 JSON 规则比关键词准
+          DOUBAO_SUCCESS_JSON_PATH: "code=0,data.checked_in=true"
           DOUBAO_TIMEOUT: "20"
           DOUBAO_RETRY: "3"
         run: python main.py ${{ inputs.dry_run && '--dry-run' || '' }}
