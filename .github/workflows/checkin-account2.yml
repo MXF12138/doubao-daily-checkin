@@ -15,7 +15,7 @@ on:
 
 permissions:
   contents: read
-  issues: write   # 失败时开 Issue 提醒
+  issues: write
 
 concurrency:
   group: doubao-checkin-2
@@ -40,23 +40,24 @@ jobs:
           DOUBAO_CHECKIN_URL: ${{ secrets.DOUBAO_CHECKIN_URL }}
           DOUBAO_CHECKIN_METHOD: ${{ secrets.DOUBAO_CHECKIN_METHOD }}
           DOUBAO_CHECKIN_BODY: ${{ secrets.DOUBAO_CHECKIN_BODY }}
-          # 成功判定：接口成功时返回 {"code":0,"data":{"checked_in":true,...}}，用 JSON 规则比关键词准
+          # 成功判定：接口成功时返回 {"code":0,"data":{"checked_in":true}}，用 JSON 规则比关键词准
           DOUBAO_SUCCESS_JSON_PATH: "code=0,data.checked_in=true"
           DOUBAO_TIMEOUT: "20"
           DOUBAO_RETRY: "3"
-        run: python main.py ${} }} 
+        run: python main.py ${{ inputs.dry_run && '--dry-run' || '' }}
 
       - name: 失败时开 Issue 提醒
         if: failure()
         env:
-          GH_TOKEN: ${} token }}
+          GH_TOKEN: ${{ github.token }}
           ISSUE_TITLE: 豆包签到失败-账号2
         run: |
-          BODY="定时签到失败（账号2），最近一次运行：${} GITHUB_SERVER_URL }}/${} GITHUB_REPOSITORY }}/actions/runs/${} GITHUB_RUN_ID }}
-          本地兜底任务仍在运行，可先忽略；若连续两天都失败，说明 Cookie 已失效，需要登录一次豆包客户端。"
-          EXISTING=$(gh issue list --repo "${} GITHUB_REPOSITORY }}" --state open --search "$ISSUE_TITLE in:title" --json number --jq '.[0].number // empty')
+          BODY="定时签到失败（账号2）。
+          运行记录：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          本机兜底任务仍在运行；若连续两次失败，通常是 Cookie 失效，登录一次豆包客户端即可自动同步。"
+          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$ISSUE_TITLE in:title" --json number --jq '.[0].number // empty')
           if [ -n "$EXISTING" ]; then
-            gh issue comment "$EXISTING" --repo "${} GITHUB_REPOSITORY }}" --body "$BODY"
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
           else
-            gh issue create --repo "${} GITHUB_REPOSITORY }}" --title "$ISSUE_TITLE" --body "$BODY"
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body "$BODY"
           fi
