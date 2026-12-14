@@ -49,9 +49,14 @@ jobs:
           set +e
           for i in 1 2 3; do
             echo "===== 第 $i 轮 ====="
-            python main.py ${{ inputs.dry_run && '--dry-run' || '' }}
+            OUT=$(python main.py --json ${{ inputs.dry_run && '--dry-run' || '' }} 2>&1)
             code=$?
+            echo "$OUT"
             if [ "$code" -eq 0 ]; then exit 0; fi
+            if echo "$OUT" | grep -q 'AUTH_FAILED'; then
+              echo "登录态已失效，跳过剩余重试（需要刷新 Cookie）"
+              exit 1
+            fi
             echo "第 $i 轮失败（退出码 $code）"
             if [ "$i" -lt 3 ]; then sleep 20; fi
           done
