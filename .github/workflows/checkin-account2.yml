@@ -3,8 +3,9 @@ name: 豆包签到-账号2
 on:
   schedule:
     # 与账号1错开 7 分钟，避免同 IP 同秒双账号请求被关联
-    - cron: "12 16 * * *"
-    - cron: "42 16 * * *"
+    - cron: "7 16 * * *"
+    - cron: "37 16 * * *"
+    - cron: "7 */2 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
