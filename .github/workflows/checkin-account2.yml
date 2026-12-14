@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  issues: write   # 失败时开 Issue 提醒
 
 concurrency:
   group: doubao-checkin-2
@@ -43,4 +44,19 @@ jobs:
           DOUBAO_SUCCESS_JSON_PATH: "code=0,data.checked_in=true"
           DOUBAO_TIMEOUT: "20"
           DOUBAO_RETRY: "3"
-        run: python main.py ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python main.py ${} }} 
+
+      - name: 失败时开 Issue 提醒
+        if: failure()
+        env:
+          GH_TOKEN: ${} token }}
+          ISSUE_TITLE: 豆包签到失败-账号2
+        run: |
+          BODY="定时签到失败（账号2），最近一次运行：${} GITHUB_SERVER_URL }}/${} GITHUB_REPOSITORY }}/actions/runs/${} GITHUB_RUN_ID }}
+          本地兜底任务仍在运行，可先忽略；若连续两天都失败，说明 Cookie 已失效，需要登录一次豆包客户端。"
+          EXISTING=$(gh issue list --repo "${} GITHUB_REPOSITORY }}" --state open --search "$ISSUE_TITLE in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "${} GITHUB_REPOSITORY }}" --body "$BODY"
+          else
+            gh issue create --repo "${} GITHUB_REPOSITORY }}" --title "$ISSUE_TITLE" --body "$BODY"
+          fi
