@@ -17,7 +17,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 concurrency:
   group: doubao-checkin-1
@@ -36,30 +35,38 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: 执行签到
+      - name: 执行签到（失败自动重试）
         env:
           DOUBAO_COOKIE: ${{ secrets.DOUBAO_COOKIE_1 }}
           DOUBAO_CHECKIN_URL: ${{ secrets.DOUBAO_CHECKIN_URL }}
           DOUBAO_CHECKIN_METHOD: ${{ secrets.DOUBAO_CHECKIN_METHOD }}
           DOUBAO_CHECKIN_BODY: ${{ secrets.DOUBAO_CHECKIN_BODY }}
-          # 成功判定：接口成功时返回 {"code":0,"data":{"checked_in":true}}，用 JSON 规则比关键词准
+          # 成功判定：接口成功时返回 {"code":0,"data":{"checked_in":true}}，JSON 规则比关键词准
           DOUBAO_SUCCESS_JSON_PATH: "code=0,data.checked_in=true"
           DOUBAO_TIMEOUT: "20"
           DOUBAO_RETRY: "3"
-        run: python main.py ${{ inputs.dry_run && '--dry-run' || '' }}
-
-      - name: 失败时开 Issue 提醒
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE_TITLE: 豆包签到失败-账号1
         run: |
-          BODY="定时签到失败（账号1）。
-          运行记录：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
-          本机兜底任务仍在运行；若连续两次失败，通常是 Cookie 失效，登录一次豆包客户端即可自动同步。"
-          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$ISSUE_TITLE in:title" --json number --jq '.[0].number // empty')
-          if [ -n "$EXISTING" ]; then
-            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
-          else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body "$BODY"
-          fi
+          set +e
+          for i in 1 2 3; do
+            echo "===== 第 $i 轮 ====="
+            python main.py ${{ inputs.dry_run && '--dry-run' || '' }}
+            code=$?
+            if [ "$code" -eq 0 ]; then exit 0; fi
+            echo "第 $i 轮失败（退出码 $code）"
+            if [ "$i" -lt 3 ]; then sleep 20; fi
+          done
+          exit 1
+
+      - name: 失败提示
+        if: failure()
+        run: |
+          {
+            echo "## 豆包签到失败（账号1）"
+            echo ""
+            echo "运行记录：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo ""
+            echo "常见原因与处理："
+            echo "1. Cookie 失效（日志出现「登录已过期 / 710012001」）→ 在电脑上登录一次豆包客户端，本机任务会自动把新 Cookie 同步到 Secrets。"
+            echo "2. GitHub 调度延迟导致同一时刻并发 → 脚本幂等，下一轮 cron 会自动补上。"
+            echo "3. 网络抖动或接口变更 → 看日志里的响应片段，必要时更新 DOUBAO_CHECKIN_URL。"
+          } >> "$GITHUB_STEP_SUMMARY"
