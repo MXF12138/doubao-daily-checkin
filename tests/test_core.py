@@ -118,6 +118,7 @@ class TestHelpers(unittest.TestCase):
     def test_extract_amount(self):
         self.assertEqual(_extract_amount("签到成功，+200 活动额度"), "200")
         self.assertEqual(_extract_amount('{"amount": 300}'), "300")
+        self.assertEqual(_extract_amount('{"code":0,"data":{"reward_amount":400}}'), "400")
         self.assertEqual(_extract_amount("no number"), "")
 
     def test_mask(self):
