@@ -2,10 +2,12 @@ name: 豆包签到-账号1
 
 on:
   schedule:
-    # GitHub cron 用 UTC；16:05 UTC = 北京时间次日 00:05
-    - cron: "5 16 * * *"
-    # 兜底：定时任务偶发延迟/丢跑，脚本幂等，已签到会返回 checked_in=true 视为成功
-    - cron: "35 16 * * *"
+    # GitHub cron 用 UTC；16:00 UTC = 北京时间次日 00:00（提前 5 分钟，给调度延迟留余量）
+    - cron: "0 16 * * *"
+    # 兜底：GitHub schedule 实测会延迟数小时甚至丢跑，脚本幂等，多跑一次无副作用
+    - cron: "30 16 * * *"
+    # 终极兜底：每 2 小时一次，延迟再离谱也能在当天补上
+    - cron: "0 */2 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
