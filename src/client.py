@@ -108,7 +108,7 @@ def _extract_amount(text: str) -> str:
     patterns = [
         r"[+＋]\s*(\d+)\s*(?:活动)?额度",
         r"(?:获得|领取|赠送)[^\d]{0,6}(\d+)\s*(?:活动)?额度",
-        r"\"(?:amount|credit|quota|reward)\"\s*:\s*(\d+)",
+        r"\"(?:amount|credit|quota|reward(?:_amount)?)\"\s*:\s*(\d+)",
     ]
     for pattern in patterns:
         match = re.search(pattern, text)
